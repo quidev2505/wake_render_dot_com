@@ -1,0 +1,39 @@
+name: Keep Render Alive
+
+on:
+  schedule:
+    - cron: "*/3 * * * *" # Chạy mỗi 3 phút
+  workflow_dispatch: # Cho phép chạy thủ công
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping Render with retries
+        run: |
+          echo "===== $(date) ====="
+          URL="https://esp-cron.onrender.com/cron"
+          MAX_RETRIES=3
+          RETRY_DELAY=5 # giây
+
+          for ((i=1; i<=MAX_RETRIES; i++)); do
+            echo "🔄 Attempt $i..."
+            STATUS_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+              -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/115 Safari/537.36" \
+              -H "Accept: text/html,application/xhtml+xml" \
+              "$URL")
+
+            echo "HTTP Status: $STATUS_CODE"
+
+            if [ "$STATUS_CODE" -eq 200 ]; then
+              echo "✅ Ping successful on attempt $i"
+              exit 0
+            else
+              echo "⚠️ Ping failed, waiting $RETRY_DELAY seconds before retry..."
+              sleep $RETRY_DELAY
+            fi
+          done
+
+          echo "❌ All $MAX_RETRIES attempts failed"
+          exit 1
